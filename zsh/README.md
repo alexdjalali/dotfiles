@@ -70,14 +70,25 @@ export PROJECT_ROOTS="$HOME/projects:$HOME/work"
 
 ### Cloud Sign-In (AWS + Auth0)
 
-`conf.d/11-logins.zsh` has one sign-in command per identity: the `work` ones open in
-dedicated Chrome profiles (`zsh/libexec/work-browser/open`; AWS and Auth0 each get
-their own), the `gt` ones in the default browser. The AWS sessions are cached separately, so both stay signed in.
+`conf.d/11-logins.zsh` has one sign-in command per account. Each AWS sign-in opens in
+a named Chrome profile (`zsh/libexec/work-browser/open`), never whichever profile was
+last focused: `work` in `WORK_CHROME_PROFILE`, `gt` and `solidbio` in
+`PERSONAL_CHROME_PROFILE`. Auth0's `work` login gets its own profile; `auth0-login-gt`
+uses the default browser. Each AWS session is cached separately, so every account stays
+signed in at once.
+
+`aws login` can't choose the account: it uses the console session already open in that
+Chrome profile and rewrites the profile's `login_session` to it. So gt and solidbio
+share `PERSONAL_CHROME_PROFILE` safely only with the console's multi-session support
+on and both accounts signed in there; pick the matching session on the login page. When
+a login lands on another account, the helper puts the profile's old session back and
+fails, naming both.
 
 | Command | Signs in to |
 |---|---|
 | `aws-login-work` | the `WORK_SSO_SESSION` Identity Center session |
-| `aws-login-gt` | the `GT_AWS_PROFILE` `aws login` profile |
+| `aws-login-gt` | the `GT_AWS_PROFILE` `aws login` profile, from `PERSONAL_CHROME_PROFILE` |
+| `aws-login-solidbio` | the `SOLIDBIO_AWS_PROFILE` `aws login` profile, from `PERSONAL_CHROME_PROFILE` |
 | `auth0-login-work` | the Auth0 CLI from the `WORK_AUTH0_CHROME_PROFILE` profile, then makes `WORK_AUTH0_TENANT` the default |
 | `auth0-login-gt` | the Auth0 CLI (tenant picked on the login page) |
 
@@ -87,7 +98,9 @@ in this public repo); a helper stops with a message when one is unset:
 export WORK_SSO_SESSION="<sso-session name in ~/.aws/config>"
 export WORK_AUTH0_TENANT="<tenant>.auth0.com"
 export GT_AWS_PROFILE="<aws login profile name>"
-export WORK_CHROME_PROFILE="Profile 1"         # AWS; chrome://version → Profile Path
+export SOLIDBIO_AWS_PROFILE="<aws login profile name>"
+export WORK_CHROME_PROFILE="Profile 1"         # work AWS; chrome://version → Profile Path
+export PERSONAL_CHROME_PROFILE="Profile 2"     # gt and solidbio AWS
 export WORK_AUTH0_CHROME_PROFILE="Profile 2"   # Auth0
 ```
 

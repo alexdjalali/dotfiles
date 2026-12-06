@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Opens each URL in the dedicated Chrome profile
-# (WORK_CHROME_PROFILE, a Chrome profile directory; default "Profile 1").
+# Opens each URL in the Chrome profile directory WORK_CHROME_PROFILE (default
+# "Profile 1"); the login helpers set it per identity.
 #
 # Named `open` on purpose: the Auth0 CLI launches its login page with `open`,
 # so putting this directory first on PATH redirects it; the AWS CLI takes it as

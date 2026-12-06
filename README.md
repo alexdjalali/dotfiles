@@ -50,7 +50,8 @@ cd ~/dotfiles
 14. Bootstraps Neovim headless: plugins at their `nvim/lazy-lock.json` versions, then Treesitter parsers
 15. Installs Python CLI tools (basedpyright, ruff) with `uv tool`
 
-`./install.sh --update` skips steps 1-5. The script is idempotent: it's safe to
+`./install.sh --update` skips the one-time bootstrap steps (1, 2, 4, 5) but
+re-applies the Brewfile, so new entries reach existing machines. The script is idempotent: it's safe to
 run multiple times. Steps that can fail without breaking the rest (the Brewfile,
 a missing bat or git-lfs, the agent config, the Neovim bootstrap, the uv tools) print `[warn]`
 instead of `[ok]`; any other failure (a download, a clone) stops the script. The

@@ -231,6 +231,30 @@ test_settings_overlay_hooks_use_home() {
   assert_eq "[\"\$HOME/.config/iterm2/cc-status\"]" "$(jq -c '[.hooks[][].hooks[].command] | unique' "$f")" "hook commands"
 }
 
+# Why this test is important:
+#   - --update skipped `brew bundle`, so Brewfile entries added after a machine
+#     was set up never reached it.
+# What it tests:
+#   - main --update runs the Brewfile step and still skips the one-time
+#     bootstrap steps (Xcode CLT, Homebrew, default shell, Oh My Zsh).
+test_update_mode_runs_brewfile() {
+  load_install
+  local f
+  for f in install_xcode_clt install_homebrew install_brewfile set_default_shell install_oh_my_zsh \
+    link_dotfiles setup_agent_config setup_bat_theme setup_iterm_integration create_directories \
+    scaffold_zshrc_local setup_tmux_plugins setup_git_lfs setup_latex bootstrap_nvim install_uv_tools \
+    print_next_steps; do
+    eval "$f() { echo $f; }"
+  done
+  local out
+  out=$(main --update)
+  assert_contains "$out" "install_brewfile" "steps run with --update"
+  assert_not_contains "$out" "install_xcode_clt" "steps run with --update"
+  assert_not_contains "$out" "install_homebrew" "steps run with --update"
+  assert_not_contains "$out" "set_default_shell" "steps run with --update"
+  assert_not_contains "$out" "install_oh_my_zsh" "steps run with --update"
+}
+
 run_test test_sourcing_runs_nothing
 run_test test_backup_and_link_is_idempotent
 run_test test_backup_and_link_backs_up_existing_file
@@ -245,4 +269,5 @@ run_test test_agent_config_cloned_when_missing
 run_test test_agent_config_installed_with_overlay
 run_test test_agent_config_failure_warns
 run_test test_settings_overlay_hooks_use_home
+run_test test_update_mode_runs_brewfile
 finish

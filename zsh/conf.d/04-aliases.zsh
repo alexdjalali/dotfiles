@@ -190,10 +190,12 @@ alias raycast-scripts='open ~/.local/scripts/raycast'
 alias gh-search='search-github'
 alias so='search-so'
 
-# Open repo in browser (ghub pulls, ghub issues, ghub actions)
-alias ghub-pr='ghub pulls'
-alias ghub-issues='ghub issues'
-alias ghub-actions='ghub actions'
+# Open the current repo (or its PRs, issues, actions) in the browser; gh
+# resolves the repo from any remote form (git@, ssh://, https)
+alias ghub='gh browse'
+alias ghub-pr='gh pr list --web'
+alias ghub-issues='gh issue list --web'
+alias ghub-actions='gh browse --actions'
 
 # Git check all projects
 alias gca='git-check-all'

@@ -1,12 +1,14 @@
-# External tool initialization (direnv, atuin, mise, nvm)
+# External tool initialization (direnv, atuin, mise, fastfetch)
 
-# Cache-and-source a tool's shell-init script; regenerate only when the binary
-# is newer than the cache. Avoids forking each tool on every shell startup.
-# Also used by zoxide in .zshrc (which is sourced after this file).
+# _cache_init NAME CMD... caches and sources CMD's shell-init output; it is
+# regenerated only when NAME's binary is newer than the cache. The cache file is
+# named after the whole command, so changing the init flags starts a new cache.
+# Avoids forking each tool on every shell startup. Also used by zoxide in .zshrc
+# (which is sourced after this file).
 _cache_init() {
   local name="$1"; shift
   (( $+commands[$name] )) || return 0
-  local cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh-init/${name}.zsh"
+  local cache="${XDG_CACHE_HOME:-$HOME/.cache}/zsh-init/${${(j:_:)@}//[^A-Za-z0-9_-]/_}.zsh"
   if [[ ! -s "$cache" || "$cache" -ot "$commands[$name]" ]]; then
     mkdir -p "${cache:h}"
     "$@" > "$cache" 2>/dev/null
@@ -25,14 +27,6 @@ _cache_init atuin atuin init zsh --disable-up-arrow
 # Not cached: `mise activate` bakes the current PATH into its output, so a cached
 # copy would pin a stale PATH order until mise itself is upgraded.
 (( $+commands[mise] )) && eval "$(mise activate zsh)"
-
-# Lazy load nvm (saves ~200ms startup time; use function, not alias, for proper arg forwarding)
-export NVM_DIR="$HOME/.nvm"
-nvm() {
-  unfunction nvm
-  [ -s "$NVM_DIR/nvm.sh" ] && . "$NVM_DIR/nvm.sh"
-  nvm "$@"
-}
 
 # Fastfetch splash on new terminal (skip inside tmux panes to avoid noise)
 if [[ $- == *i* ]] && [[ -z "$TMUX" ]] && [[ -z "$FASTFETCH_SHOWN" ]] && (( $+commands[fastfetch] )); then

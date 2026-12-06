@@ -43,9 +43,16 @@ if [[ "$TERM_PROGRAM" != "WarpTerminal" ]]; then
   zstyle ':fzf-tab:complete:z:*' fzf-preview 'eza --icons --color=always --group-directories-first $realpath 2>/dev/null || ls -la $realpath'
 fi
 
-# Global alias expansion (expand aliases on space)
+# Alias expansion on space, for abbreviations (gs -> git status). Aliases that
+# stand in for a standard command keep the typed name, so the command line and
+# history show `cat`, not `bat --style=plain`.
+GLOBALIAS_FILTER_VALUES=(ls la ll cat rm mv cp top htop df vi vim vimdiff tree)
+
+# _globalias_expands WORD succeeds when globalias should expand WORD.
+_globalias_expands() { (( ! ${GLOBALIAS_FILTER_VALUES[(Ie)$1]} )); }
+
 globalias() {
-   if [[ $LBUFFER =~ '[a-zA-Z0-9]+$' ]]; then
+   if [[ $LBUFFER =~ '[a-zA-Z0-9]+$' ]] && _globalias_expands "$MATCH"; then
        zle _expand_alias
        zle expand-word
    fi

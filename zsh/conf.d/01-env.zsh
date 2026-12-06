@@ -3,9 +3,8 @@
 # Source local/private config (for API keys, tokens, etc.)
 [[ -f ~/.zshrc.local ]] && source ~/.zshrc.local
 
-# Locale
+# Locale (LANG sets every category; LC_ALL would override per-category choices)
 export LANG=en_US.UTF-8
-export LC_ALL=en_US.UTF-8
 
 # Editor
 export EDITOR="nvim"

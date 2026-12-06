@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # install.sh [--update]
 #
-# Bootstraps this dotfiles repo on macOS. --update skips the install steps
-# (1-5) and re-syncs links, themes and tools. Each numbered step is a function
+# Bootstraps this dotfiles repo on macOS. --update skips the one-time bootstrap
+# steps (1, 2, 4, 5), re-applies the Brewfile, and re-syncs links, themes and
+# tools. Each numbered step is a function
 # and main runs them in order; sourcing the file (as tests/install/ does) only
 # defines them.
 
@@ -45,7 +46,7 @@ backup_and_link() {
 }
 
 # ---------------------------------------------------------------------------
-# 1. Xcode Command Line Tools (skip with --update)
+# 1. Xcode Command Line Tools (skipped with --update, like 2, 4 and 5)
 # ---------------------------------------------------------------------------
 
 install_xcode_clt() {
@@ -396,7 +397,9 @@ install_uv_tools() {
     info "Installing Python CLI tools via uv..."
     if command -v uv &>/dev/null; then
         for tool in basedpyright ruff; do
-            if uv tool list 2>/dev/null | grep -q "^${tool} "; then
+            # Process substitution, not a pipe: under pipefail an early-exiting
+            # grep -q can SIGPIPE uv and fail the check (SC2337).
+            if grep -q "^${tool} " < <(uv tool list 2>/dev/null); then
                 ok "uv tool '$tool' already installed"
             else
                 if uv tool install "$tool"; then
@@ -454,8 +457,8 @@ print_next_steps() {
     echo ""
     echo "  8. Open a new shell to pick up all changes."
     echo ""
-    echo "  TIP: Run './install.sh --update' to re-sync symlinks without"
-    echo "       reinstalling packages."
+    echo "  TIP: Run './install.sh --update' to apply Brewfile changes and"
+    echo "       re-sync symlinks without the one-time bootstrap steps."
     echo ""
 }
 
@@ -464,7 +467,8 @@ main() {
         warn "Running from $DOTFILES: zsh's DOTFILES default assumes ~/dotfiles"
     fi
     if [[ "${1:-}" == "--update" ]]; then
-        info "Update mode: skipping install steps 1-5, jumping to symlinks..."
+        info "Update mode: skipping bootstrap steps 1, 2, 4, 5; re-applying the Brewfile..."
+        install_brewfile
     else
         install_xcode_clt
         install_homebrew

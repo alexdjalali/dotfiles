@@ -1,214 +1,63 @@
-# 🚀 ZSH Configuration - Nord Theme
+# Zsh
 
-Beautiful, powerful ZSH configuration with Nord theme, optimized for macOS, iTerm2, and modern development workflows.
+Oh My Zsh + Powerlevel10k, themed Catppuccin Mocha, split into numbered
+`conf.d/` modules that `.zshrc` sources in order. `install.sh` (repo root)
+installs everything below and links `~/.zshrc` and `~/.p10k.zsh` here.
 
-![Nord Theme](https://www.nordtheme.com/assets/images/nord/repository-footer-separator.svg)
+## Layout
 
-## ✨ Features
+| File | What it sets up |
+|---|---|
+| `.zshrc` | p10k instant prompt, Oh My Zsh and its plugins, `gh` completions, then every `conf.d/*.zsh`, zoxide, and `~/.zshrc.local.post` |
+| `conf.d/01-env.zsh` | `~/.zshrc.local`, locale (`LANG`), `EDITOR`, `PATH`, `PROJECT_ROOTS`, bat/eza colors |
+| `conf.d/02-completions.zsh` | completion styles, fzf-tab previews, alias expansion on space |
+| `conf.d/03-history.zsh` | history options, autosuggestion and syntax-highlighting colors |
+| `conf.d/04-aliases.zsh` | aliases (git, docker, k8s, go, pnpm, nvim, eza/bat replacements) |
+| `conf.d/05-functions.zsh` | shell functions (docker, git, k8s, nvim, tmux, search, `proj`, `gca`) |
+| `conf.d/06-fzf.zsh` | fzf keybindings and theme, fzf pickers, `helpme` (Alt+H) |
+| `conf.d/07-visual.zsh` | `~/.p10k.zsh`, `sep`, `ds`, `.project-name` banners |
+| `conf.d/08-iterm.zsh` | iTerm2 only: shell integration, badge vars, tab colors, titles |
+| `conf.d/09-tools.zsh` | cached direnv/atuin init (`_cache_init`), mise, fastfetch splash |
+| `conf.d/10-aws.zsh` | `aws-export` / `aws-unexport` for Terraform |
+| `conf.d/11-logins.zsh` | per-account AWS and Auth0 sign-in helpers |
+| `libexec/work-browser/open` | opens URLs in a named Chrome profile (used by the sign-in helpers) |
+| `.zshrc.local.example` | template for the untracked `~/.zshrc.local` |
 
-- 🎨 **Nord Theme** - Beautiful arctic-inspired colors
-- ⚡ **Performance Optimized** - Lazy loading, async completions
-- 🎯 **Developer Focused** - Git, Docker, K8s, Python, Go, Node.js
-- 🎪 **Visual Enhancements** - ASCII art, system info, command timing
-- 🔧 **100+ Aliases** - Productivity-boosting shortcuts
-- 🧰 **Modern Tools** - FZF, Eza, Bat, Delta, Tmux integration
-- 🎮 **Nvim Integration** - Fuzzy finding, session management
+## Behaviour worth knowing
 
-## 📦 What's Included
+- **Alias expansion on space.** Abbreviations expand as you type (`gs` →
+  `git status`). Aliases that replace a standard command (`ls`, `cat`, `rm`,
+  `vim`, … listed in `GLOBALIAS_FILTER_VALUES`) stay as typed, so history keeps
+  what you wrote.
+- **History** is atuin's (Ctrl-R); zsh's own history is shared between sessions.
+- **`grep` and `find` are not aliased** to `rg`/`fd` (scripts rely on their
+  flags); use `rg`/`fd` directly. `cat` is `bat --style=plain` (`ccat` is the
+  real one), and `rm`/`mv`/`cp` ask before overwriting.
+- **Tool init is cached** under `~/.cache/zsh-init/`, one file per command
+  line, refreshed when the tool's binary changes. Delete the folder to force it.
+- **iTerm2 tab titles** show the running command's name only, never its
+  arguments, which can hold secrets.
+- **Durations** come from the p10k `command_execution_time` segment; fastfetch
+  runs once per new terminal (not inside tmux).
 
-- `.zshrc` - Main ZSH configuration
-- `.p10k.zsh` - Powerlevel10k prompt configuration
-- `.tmux.conf` - Tmux configuration (Nord themed)
-- `.zshrc.local.example` - Template for private/local settings
+## Common commands
 
-## 🎯 Prerequisites
+`helpme` (or Alt+H) lists every alias and function, searchable. A selection:
 
-### Required
+| Command | Does |
+|---|---|
+| `gs` `ga` `gc` `gp` `gl` `glog` | git status / add tracked / commit -m / push / pull / graph log |
+| `gac "msg"` | stage tracked changes and commit |
+| `ghub`, `ghub-pr`, `ghub-issues`, `ghub-actions` | open the repo, its PRs, issues or actions in the browser (`gh`) |
+| `v file:42` | open a file at a line in nvim |
+| `ve`, `vrg pattern`, `vr` | fzf file picker / ripgrep → nvim / recent files |
+| `proj` | pick a project under `PROJECT_ROOTS`, open it in nvim |
+| `tn [name]`, `ta` | new tmux session with nvim / attach with a picker |
+| `dstop`, `drm`, `dexec name` | stop running containers / prune stopped ones / shell into one |
+| `killport 8080` | stop what listens on a port (SIGTERM, SIGKILL after ~2 s) |
+| `aws-export [profile]` | export a signed-in profile's credentials and `TF_VAR_*` for Terraform |
 
-```bash
-# Oh My Zsh
-sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
-
-# Powerlevel10k theme
-git clone --depth=1 https://github.com/romkatv/powerlevel10k.git ${ZSH_CUSTOM:-$HOME/.oh-my-zsh/custom}/themes/powerlevel10k
-
-# ZSH plugins
-git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
-git clone https://github.com/zsh-users/zsh-syntax-highlighting.git ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting
-
-# Homebrew (macOS)
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-```
-
-### Recommended Tools
-
-```bash
-brew install \
-  eza \           # Better ls
-  bat \           # Better cat
-  fzf \           # Fuzzy finder
-  ripgrep \       # Better grep
-  fd \            # Better find
-  delta \         # Better git diff
-  zoxide \        # Smarter cd
-  fastfetch \     # System info
-  tokei \         # Code statistics
-  fx \            # JSON viewer
-  glow \          # Markdown renderer
-  tmux \          # Terminal multiplexer
-  neovim          # Text editor
-
-# Optional fun tools
-brew install figlet lolcat cowsay fortune
-
-# Fonts (for icons)
-brew tap homebrew/cask-fonts
-brew install --cask font-jetbrains-mono-nerd-font
-```
-
-## 🚀 Installation
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/YOUR_USERNAME/zshrc-config.git ~/dotfiles
-```
-
-### 2. Backup existing configs
-
-```bash
-mv ~/.zshrc ~/.zshrc.backup
-mv ~/.p10k.zsh ~/.p10k.zsh.backup 2>/dev/null
-mv ~/.tmux.conf ~/.tmux.conf.backup 2>/dev/null
-```
-
-### 3. Create symlinks
-
-```bash
-ln -s ~/dotfiles/.zshrc ~/.zshrc
-ln -s ~/dotfiles/.p10k.zsh ~/.p10k.zsh
-ln -s ~/dotfiles/.tmux.conf ~/.tmux.conf
-```
-
-### 4. Set up local config (for secrets)
-
-```bash
-cp ~/dotfiles/zsh/.zshrc.local.example ~/.zshrc.local   # install.sh does this if it is missing
-# Edit ~/.zshrc.local and add your API keys
-```
-
-### 5. Reload
-
-```bash
-source ~/.zshrc
-```
-
-## 🔐 Security
-
-**IMPORTANT:** Never commit sensitive data!
-
-- `.zshrc.local` is for private/sensitive environment variables
-- This file is automatically sourced by `.zshrc` but NOT tracked in git
-- Add your API keys, tokens, and secrets to `.zshrc.local`
-
-Example `.zshrc.local`:
-```bash
-export SUPERMEMORY_CC_API_KEY="your-actual-key"
-export GITHUB_TOKEN="your-token"
-export OPENAI_API_KEY="your-key"
-```
-
-## 🎨 Theme Configuration
-
-This config uses the Nord color scheme everywhere:
-
-- ✅ ZSH syntax highlighting
-- ✅ FZF (fuzzy finder)
-- ✅ Bat (file preview)
-- ✅ Git Delta (diffs)
-- ✅ Tmux (status bar)
-- ✅ Eza (file listing)
-
-Pairs perfectly with:
-- [Nord iTerm2](https://github.com/nordtheme/iterm2)
-- [Nord Neovim](https://github.com/nordtheme/vim)
-
-## 📚 Key Features
-
-### Visual Enhancements
-
-- **System info on startup** - Fastfetch shows system specs with ASCII art
-- **Command execution time** - The Powerlevel10k prompt shows the duration of commands >3s
-- **Directory info** - Auto-displays file/folder count and git branch when you cd
-- **Background jobs indicator** - Visual alert for running background jobs
-- **Project banners** - Create `.project-name` file for ASCII art banners
-- **Git visualization** - Beautiful git trees and status displays
-
-### 100+ Aliases
-
-**Git:**
-```bash
-gs    # git status
-ga    # git add -u (tracked files only)
-gc    # git commit -m
-gp    # git push
-gl    # git pull
-glog  # beautiful git log
-gtree # git tree visualization
-```
-
-**Navigation:**
-```bash
-..    # cd ..
-...   # cd ../..
-ll    # eza -la with icons
-lt    # tree view
-```
-
-**Tools:**
-```bash
-cat   # bat (with syntax highlighting)
-find  # fd (faster find)
-grep  # ripgrep (faster grep)
-```
-
-**Fun:**
-```bash
-weather         # Current weather
-ascii "text"    # ASCII art generator
-cowsay-random   # Random fortune
-```
-
-### Nvim Integration
-
-- `v file.txt:42` - Open file at line 42
-- `ve` - FZF file picker with preview
-- `vrg "search"` - Ripgrep search → edit in nvim
-- `vr` - Recent files picker
-- `nvim-update` - Update all nvim plugins
-
-### Tmux Integration
-
-- `tn [name]` - Create tmux session with nvim
-- `ta` - Attach to tmux with fzf picker
-- Beautiful Nord-themed status bar
-- Vim-style navigation
-
-## 🎮 Customization
-
-### Change Fastfetch Style
-
-Edit `.zshrc` and change the config:
-```bash
-fastfetch --config examples/8.jsonc  # Try different numbers
-```
-
-### Enable Optional Features
-
-Several features are commented out by default:
-
-1. **Fortune on startup** - Uncomment around line 475
-2. **K8s context indicator** - Uncomment around line 550
+## Customization
 
 ### Project Roots
 
@@ -255,28 +104,17 @@ the function and stops loading the rest of that file. For example:
 alias myproject='cd ~/projects/myproject && nvim'
 ```
 
-## 📖 Documentation
+## Security
 
-- [ZSH Guide](http://zsh.sourceforge.net/Guide/)
-- [Oh My Zsh](https://ohmyz.sh/)
-- [Powerlevel10k](https://github.com/romkatv/powerlevel10k)
-- [Nord Theme](https://www.nordtheme.com/)
+Secrets and machine-only names go in `~/.zshrc.local`, which is untracked
+(`install.sh` scaffolds it from `.zshrc.local.example`). Never put them in the
+tracked modules: this repo is public.
 
-## 🤝 Contributing
+### Terraform credentials
 
-Feel free to submit issues and enhancement requests!
-
-## 📝 License
-
-MIT License - Feel free to use and modify!
-
-## 🙏 Credits
-
-- [Nord Theme](https://www.nordtheme.com/)
-- [Powerlevel10k](https://github.com/romkatv/powerlevel10k)
-- [Oh My Zsh](https://ohmyz.sh/)
-- All the amazing CLI tool developers
-
----
-
-Made with ❄️ and ☕
+`aws-export [PROFILE]` (default `$AWS_PROFILE`, else `default`) exports the
+profile's credentials with `aws configure export-credentials`, plus
+`AWS_ACCOUNT_ID`, `TF_VAR_account_id` and `TF_VAR_aws_region`. The profile must
+already be signed in; it fails rather than running `aws login`, which would open
+the last-focused Chrome profile and could pick the wrong account. `aws-unexport`
+clears them.

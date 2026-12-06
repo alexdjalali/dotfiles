@@ -6,17 +6,15 @@ unalias dstop drm dprune dexec dlogs gcb gac gbdel kexec kpf v ve vrg vr proj tn
 # Create directory and cd into it
 mkcd() { mkdir -p "$1" && cd "$1"; }
 
-# Docker: Stop all running containers
+# Docker: Stop all running containers (a failing `docker stop` returns its status)
 dstop() {
-  local containers=$(docker ps -q)
-  [[ -n "$containers" ]] && docker stop $containers || echo "No running containers"
+  local containers=(${(f)"$(docker ps -q)"})
+  (( $#containers )) || { echo "No running containers"; return 0; }
+  docker stop $containers
 }
 
-# Docker: Remove all stopped containers
-drm() {
-  local containers=$(docker ps -aq)
-  [[ -n "$containers" ]] && docker rm $containers || echo "No containers to remove"
-}
+# Docker: Remove all stopped containers (docker asks to confirm)
+drm() { docker container prune; }
 
 # Docker: System prune (with confirmation)
 dprune() {
@@ -49,10 +47,18 @@ kpf() { kubectl port-forward "$1" "$2:$2"; }
 # Find process using port
 port() { lsof -i ":$1"; }
 
-# Kill process on port
+# Stop the processes listening on port $1: SIGTERM first so they can clean up,
+# SIGKILL for any still there after ~2s. Returns 1 when nothing holds the port.
 killport() {
-  local pid=$(lsof -ti ":$1")
-  [[ -n "$pid" ]] && kill -9 $pid && echo "Killed process on port $1" || echo "No process on port $1"
+  local pids=(${(f)"$(lsof -ti ":$1")"}) i
+  (( $#pids )) || { echo "No process on port $1"; return 1; }
+  kill $pids 2>/dev/null
+  for i in {1..10}; do
+    pids=(${(f)"$(lsof -ti ":$1")"})
+    (( $#pids )) || { echo "Stopped process on port $1"; return 0; }
+    sleep 0.2
+  done
+  kill -9 $pids && echo "Killed process on port $1 (SIGKILL)"
 }
 
 # Quick web server
@@ -181,16 +187,6 @@ search-github() { open "https://github.com/search?q=$(_urlencode "$@")&type=repo
 search-so() { open "https://stackoverflow.com/search?q=$(_urlencode "$@")"; }
 search-go() { open "https://pkg.go.dev/search?q=$(_urlencode "$@")"; }
 search-pypi() { open "https://pypi.org/search/?q=$(_urlencode "$@")"; }
-
-# Open current repo (or subpage) in browser
-ghub() {
-  local url=$(git remote get-url origin 2>/dev/null | sed 's/git@github.com:/https:\/\/github.com\//' | sed 's/\.git$//')
-  if [[ -z "$url" ]]; then
-    echo "Not a git repo or no origin"
-    return 1
-  fi
-  open "$url${1:+/$1}"
-}
 
 # Combined dev opener - open project with all tools
 dev-open() {

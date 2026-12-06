@@ -101,6 +101,52 @@ test_zshrc_finds_its_repo() {
   assert_eq "$REPO_ROOT" "$out" "DOTFILES"
 }
 
+# Why this test is important:
+#   - ghub rebuilt the GitHub URL from the remote with sed and missed ssh://
+#     remotes; `gh browse` already resolves the repo for any remote form.
+# What it tests:
+#   - ghub and its ghub-* shortcuts are aliases for gh's own browse/list --web.
+test_ghub_uses_gh_browse() {
+  local out
+  out=$(zsh_with 'alias ghub ghub-pr ghub-issues ghub-actions' 04-aliases.zsh 05-functions.zsh 2>&1)
+  assert_contains "$out" "ghub='gh browse'" "ghub"
+  assert_contains "$out" "ghub-pr='gh pr list --web'" "ghub-pr"
+  assert_contains "$out" "ghub-issues='gh issue list --web'" "ghub-issues"
+  assert_contains "$out" "ghub-actions='gh browse --actions'" "ghub-actions"
+}
+
+# Why this test is important:
+#   - Expanding on space rewrote `cat` and `rm` into `bat --style=plain` and
+#     `rm -i` on the command line, so history (atuin) recorded the expansion
+#     instead of what was typed.
+# What it tests:
+#   - Aliases that stand in for a standard command (cat, rm, ls) are not
+#     expanded; abbreviations (gs) still are.
+test_globalias_keeps_command_replacements() {
+  local out
+  out=$(zsh_with 'for w in cat rm ls gs; do _globalias_expands $w && echo "${w}:expand" || echo "${w}:keep"; done' \
+    compinit 02-completions.zsh 2>&1)
+  assert_eq "cat:keep
+rm:keep
+ls:keep
+gs:expand" "$out" "globalias decisions"
+}
+
+# Why this test is important:
+#   - The tab title showed the whole command line, so a token passed inline
+#     (TOKEN=... cmd, curl -H 'Authorization: ...') was on screen and in
+#     screenshots.
+# What it tests:
+#   - The preexec title is the command name only: leading VAR=value
+#     assignments and every argument are left out.
+test_iterm_title_hides_arguments() {
+  local out
+  out=$(ITERM_SESSION_ID=x zsh_with "_iterm_title_preexec 'TOKEN=s3cret curl -H secret-header https://x'" 08-iterm.zsh 2>&1)
+  assert_contains "$out" "curl" "title"
+  assert_not_contains "$out" "s3cret" "title"
+  assert_not_contains "$out" "secret-header" "title"
+}
+
 run_test test_aliases_are_hygienic
 run_test test_gac_commits_tracked_changes_only
 run_test test_tree_alias_needs_eza
@@ -108,4 +154,7 @@ run_test test_machine_only_aliases_not_tracked
 run_test test_no_duplicate_timer
 run_test test_zshrc_local_post_wins
 run_test test_zshrc_finds_its_repo
+run_test test_ghub_uses_gh_browse
+run_test test_globalias_keeps_command_replacements
+run_test test_iterm_title_hides_arguments
 finish

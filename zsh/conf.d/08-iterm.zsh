@@ -11,12 +11,8 @@ fi
 # (lazy-cache tool versions on first prompt, not at shell startup)
 function iterm2_print_user_vars() {
   iterm2_set_user_var currentDir "$(basename "$PWD")"
-  # Only query git inside a work tree to avoid hangs on network mounts
-  if git rev-parse --is-inside-work-tree &>/dev/null; then
-    iterm2_set_user_var gitBranch "$(git branch --show-current 2>/dev/null)"
-  else
-    iterm2_set_user_var gitBranch ""
-  fi
+  # One git call per prompt: prints nothing outside a work tree
+  iterm2_set_user_var gitBranch "$(git branch --show-current 2>/dev/null)"
   if [[ -z "$_CACHED_PYTHON_VERSION" ]]; then
     _CACHED_PYTHON_VERSION=$(python3 --version 2>/dev/null | cut -d' ' -f2)
     _CACHED_NODE_VERSION=$(node --version 2>/dev/null)
@@ -65,9 +61,14 @@ function set-iterm-title() {
   echo -ne "\033]0;$1\007"
 }
 
-# Auto-set title based on command (use hook arrays, not bare functions)
+# Auto-set title based on command (use hook arrays, not bare functions). Only
+# the command name: leading VAR=value assignments and arguments can hold secrets.
 function _iterm_title_preexec() {
-  set-iterm-title "$1"
+  local w
+  for w in ${(z)1}; do
+    [[ $w =~ '^[A-Za-z_][A-Za-z0-9_]*=' ]] || break
+  done
+  set-iterm-title "$w"
 }
 
 function _iterm_title_precmd() {

@@ -101,7 +101,7 @@ test_logins_refuse_unset_names() {
 #     WORK_CHROME_PROFILE, defaulting to "Profile 1".
 test_work_browser_opens_url_in_chrome_profile() {
   mock_cmd sysopen
-  WORK_OPEN_BIN="$MOCK_BIN/sysopen" "$WORK_OPEN" https://example.com/a </dev/null
+  env -u WORK_CHROME_PROFILE WORK_OPEN_BIN="$MOCK_BIN/sysopen" "$WORK_OPEN" https://example.com/a </dev/null
   WORK_OPEN_BIN="$MOCK_BIN/sysopen" WORK_CHROME_PROFILE="Profile 2" "$WORK_OPEN" https://example.com/b </dev/null
   assert_eq "-na Google Chrome --args --profile-directory=Profile 1 https://example.com/a
 -na Google Chrome --args --profile-directory=Profile 2 https://example.com/b" \

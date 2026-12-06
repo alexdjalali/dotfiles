@@ -7,8 +7,7 @@ SAVEHIST=50000
 setopt HIST_IGNORE_ALL_DUPS
 setopt HIST_SAVE_NO_DUPS
 setopt HIST_REDUCE_BLANKS
-setopt INC_APPEND_HISTORY
-setopt SHARE_HISTORY
+setopt SHARE_HISTORY  # implies appending each command as it runs
 setopt HIST_IGNORE_SPACE  # Don't save commands starting with space
 
 # Autosuggestions (Catppuccin Mocha)

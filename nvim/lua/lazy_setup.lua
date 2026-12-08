@@ -20,6 +20,10 @@ require("lazy").setup({
     timeout = 300, -- increase timeout to 5 minutes
   },
   concurrency = 4, -- limit concurrent git operations
+  -- Always build rocks (neorg's) with Lazy's own hererocks, not whichever
+  -- luarocks the machine has: the default switches on `luarocks` being on PATH,
+  -- which made the locked hererocks entry stale on machines that have it.
+  rocks = { hererocks = true },
   ui = { backdrop = 100 },
   performance = {
     rtp = {

@@ -21,6 +21,7 @@ installs everything below and links `~/.zshrc` and `~/.p10k.zsh` here.
 | `conf.d/10-aws.zsh` | `aws-export` / `aws-unexport` for Terraform |
 | `conf.d/11-logins.zsh` | per-account AWS and Auth0 sign-in helpers |
 | `libexec/work-browser/open` | opens URLs in a named Chrome profile (used by the sign-in helpers) |
+| `libexec/cruft/cruft` | the `cruft` disk cleaner (see *Common commands*) |
 | `.zshrc.local.example` | template for the untracked `~/.zshrc.local` |
 
 ## Behaviour worth knowing
@@ -55,6 +56,7 @@ installs everything below and links `~/.zshrc` and `~/.p10k.zsh` here.
 | `tn [name]`, `ta` | new tmux session with nvim / attach with a picker |
 | `dstop`, `drm`, `dexec name` | stop running containers / prune stopped ones / shell into one |
 | `killport 8080` | stop what listens on a port (SIGTERM, SIGKILL after ~2 s) |
+| `cruft [--yes] [target…]` | list (dry run) or remove disk cruft: app copies left by killed agent/MCP browsers, browser caches, Docker images, `.terragrunt-cache`, and the uv/npm/pnpm/yarn/Go/cargo/pre-commit/brew caches; groups `agents`, `lang`, `all` |
 | `aws-export [profile]` | export a signed-in profile's credentials and `TF_VAR_*` for Terraform |
 
 ## Customization

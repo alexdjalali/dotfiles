@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# cruft reports, and with --yes removes, the disk cruft that agent sessions
+# (parallel agents, MCP browser servers), Docker, Terragrunt and language
+# toolchains leave behind. Every target is rebuilt or re-downloaded on demand;
+# none holds source, state or credentials.
+#
+# usage: cruft [--yes] [TARGET|GROUP ...]   (no target = all)
+#
+# Language caches are cleared through each tool's own command, which knows its
+# locks and read-only files; a tool that is not installed is skipped. One
+# failing target never stops the others; the exit status is 1 if any failed.
+# Runs on bash 3.2 (macOS /bin/bash): no associative arrays, no mapfile.
+set -uo pipefail
+
+TARGETS="app-clones browser-caches docker terragrunt uv npm pnpm yarn go cargo pre-commit brew"
+
+usage() {
+  cat <<EOF
+usage: cruft [--yes] [TARGET|GROUP ...]
+
+Without --yes it is a dry run: it lists each target and its size.
+Groups: agents (app-clones browser-caches), lang (uv npm pnpm yarn go cargo
+pre-commit), all (default).
+Targets: $TARGETS
+EOF
+}
+
+have() { command -v "$1" >/dev/null 2>&1; }
+
+# expand NAME prints the targets a group or target name stands for.
+expand() {
+  case $1 in
+    agents) echo "app-clones browser-caches" ;;
+    lang) echo "uv npm pnpm yarn go cargo pre-commit" ;;
+    all) echo "$TARGETS" ;;
+    *) case " $TARGETS " in *" $1 "*) echo "$1" ;; *) return 1 ;; esac ;;
+  esac
+}
+
+# size PATH...: the total size of the PATHs that exist, human-readable.
+size() {
+  local p existing=()
+  for p in "$@"; do [[ -n $p && -e $p ]] && existing+=("$p"); done
+  [[ ${#existing[@]} -gt 0 ]] || { echo 0B; return; }
+  du -shc "${existing[@]}" 2>/dev/null | tail -1 | cut -f1 | tr -d ' '
+}
+
+# --- app-clones: macOS copies each launched app to <user dir>/X/<id>.code_sign_clone
+# and deletes the copy on a clean quit. Force-killed instances (agent and MCP
+# browsers) leave a full copy of the app, ~2 GB for Chrome, each time.
+clone_list() {
+  local x
+  x="$(dirname "$(getconf DARWIN_USER_TEMP_DIR)")/X"
+  compgen -G "$x/*.code_sign_clone/code_sign_clone.*" || true
+}
+app_clones_desc() { echo "leftover app copies from killed Chrome/Brave/Teams instances"; }
+app_clones_installed() { have getconf; }
+app_clones_paths() { clone_list; }
+# The copy a running instance executes from is open; lsof names it, so it stays.
+app_clones_clean() {
+  have lsof || { echo "lsof missing: cannot tell which copies are in use" >&2; return 1; }
+  local c open
+  open=$(lsof +D "$(dirname "$(getconf DARWIN_USER_TEMP_DIR)")/X" 2>/dev/null || true)
+  while IFS= read -r c; do
+    [[ -n $c ]] || continue
+    [[ $open == *"/${c##*/}/"* ]] && continue
+    rm -rf "$c" || return 1
+  done < <(clone_list)
+}
+
+# --- browser-caches: browser builds and profiles that puppeteer, Playwright and
+# the chrome-devtools MCP server download. The MCP profile holds its sign-ins.
+browser_paths() { printf '%s\n' "$HOME/.cache/puppeteer" "$HOME/.cache/chrome-devtools-mcp" "$HOME/Library/Caches/ms-playwright"; }
+browser_caches_desc() { echo "puppeteer, Playwright and chrome-devtools-mcp browsers (MCP sign-ins too)"; }
+browser_caches_installed() { true; }
+browser_caches_paths() { browser_paths; }
+browser_caches_clean() { browser_paths | while IFS= read -r p; do rm -rf "$p"; done; }
+
+# --- docker: stopped containers, every unused image and the build cache. Volumes
+# are left alone: they hold database data.
+docker_desc() { echo "stopped containers, unused images, build cache (not volumes)"; }
+docker_installed() { have docker && docker info >/dev/null 2>&1; }
+docker_paths() { :; }
+docker_size() { docker system df --format '{{.Type}}={{.Reclaimable}}' 2>/dev/null | paste -sd' ' -; }
+docker_clean() { docker container prune -f && docker image prune -a -f && docker builder prune -a -f; }
+
+# --- terragrunt: each unit's copy of its modules and providers, under PROJECT_ROOTS.
+# The search skips dependency and VCS trees, which never hold units and made a
+# full scan of the project roots take minutes.
+terragrunt_desc() { echo ".terragrunt-cache dirs under PROJECT_ROOTS (rebuilt on init)"; }
+terragrunt_installed() { true; }
+terragrunt_paths() {
+  local root
+  tr ':' '\n' <<<"${PROJECT_ROOTS:-}" | while IFS= read -r root; do
+    [[ -d $root ]] || continue
+    find "$root" \( -name node_modules -o -name .git -o -name .venv \) -prune \
+      -o -type d -name .terragrunt-cache -prune -print 2>/dev/null
+  done
+}
+terragrunt_clean() { terragrunt_paths | while IFS= read -r p; do rm -rf "$p"; done; }
+
+# --- language caches, each cleared by its own tool.
+uv_desc() { echo "uv package cache (fails while a uv/uvx process, e.g. an MCP server, holds it)"; }
+uv_installed() { have uv; }
+uv_paths() { uv cache dir 2>/dev/null; }
+uv_clean() { UV_LOCK_TIMEOUT="${UV_LOCK_TIMEOUT:-15}" uv cache clean; }
+
+npm_desc() { echo "npm download cache"; }
+npm_installed() { have npm; }
+npm_paths() { npm config get cache 2>/dev/null; }
+npm_clean() { npm cache clean --force; }
+
+pnpm_desc() { echo "pnpm store: packages no project references"; }
+pnpm_installed() { have pnpm; }
+pnpm_paths() { pnpm store path 2>/dev/null; }
+pnpm_clean() { pnpm store prune; }
+
+yarn_desc() { echo "yarn cache"; }
+yarn_installed() { have yarn; }
+yarn_paths() { yarn cache dir 2>/dev/null; }
+yarn_clean() { yarn cache clean; }
+
+go_desc() { echo "Go build and module caches"; }
+go_installed() { have go; }
+go_paths() { go env GOCACHE GOMODCACHE 2>/dev/null; }
+go_clean() { go clean -cache && go clean -modcache; }
+
+# Cargo's docs name these as safe to delete; cargo re-fetches them.
+cargo_dirs() { local h="${CARGO_HOME:-$HOME/.cargo}"; printf '%s\n' "$h/registry/cache" "$h/registry/src" "$h/git/checkouts"; }
+cargo_desc() { echo "cargo registry downloads and git checkouts"; }
+cargo_installed() { have cargo; }
+cargo_paths() { cargo_dirs; }
+cargo_clean() { cargo_dirs | while IFS= read -r p; do rm -rf "$p"; done; }
+
+pre_commit_desc() { echo "pre-commit hook environments"; }
+pre_commit_installed() { have pre-commit; }
+pre_commit_paths() { echo "${PRE_COMMIT_HOME:-$HOME/.cache/pre-commit}"; }
+pre_commit_clean() { pre-commit clean; }
+
+brew_desc() { echo "Homebrew downloads and old versions"; }
+brew_installed() { have brew; }
+brew_paths() { brew --cache 2>/dev/null; }
+brew_clean() { brew cleanup --prune=all -s; }
+
+# report_size T: the target's size, from its own *_size or the du of its paths.
+report_size() {
+  local f=${1//-/_}
+  if declare -F "${f}_size" >/dev/null; then "${f}_size"; return; fi
+  local paths=() p
+  while IFS= read -r p; do paths+=("$p"); done < <("${f}_paths")
+  size ${paths[@]+"${paths[@]}"}
+}
+
+main() {
+  local yes=0 names=() t n f failed=0
+  for n in "$@"; do
+    case $n in
+      -y | --yes) yes=1 ;;
+      -h | --help) usage; return 0 ;;
+      *) names+=("$n") ;;
+    esac
+  done
+  [[ ${#names[@]} -gt 0 ]] || names=(all)
+  local targets=()
+  for n in "${names[@]}"; do
+    t=$(expand "$n") || { echo "unknown target: $n" >&2; usage >&2; return 2; }
+    for f in $t; do targets+=("$f"); done
+  done
+
+  local before
+  before=$(df -h "$HOME" | awk 'NR==2{print $4}')
+  for t in "${targets[@]}"; do
+    f=${t//-/_}
+    if ! "${f}_installed"; then printf '%-15s skip (not installed)\n' "$t"; continue; fi
+    printf '%-15s %-8s %s\n' "$t" "$(report_size "$t")" "$("${f}_desc")"
+    [[ $yes -eq 1 ]] || continue
+    "${f}_clean" || { echo "  ! $t failed" >&2; failed=1; }
+  done
+  if [[ $yes -eq 1 ]]; then
+    echo "free: $before -> $(df -h "$HOME" | awk 'NR==2{print $4}')"
+  else
+    echo "dry run: nothing removed; run 'cruft --yes [target...]' to clean"
+  fi
+  return $failed
+}
+
+main "$@"

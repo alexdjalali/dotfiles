@@ -175,6 +175,8 @@ alias dev-status="echo '=== Dev Tools Status ===' && pgrep -lf 'Docker|iTerm|Cur
 alias spotlight-off="sudo mdutil -a -i off && echo 'Spotlight indexing disabled'"
 alias spotlight-on="sudo mdutil -a -i on && echo 'Spotlight indexing enabled'"
 alias dev-health="echo '=== CPU ===' && command top -l 1 | head -10 | tail -4; echo '=== Memory ===' && vm_stat | head -5; echo '=== Disk ===' && command df -h / | tail -1"
+# Disk cruft from agents, Docker, Terragrunt and language caches (dry run unless --yes)
+alias cruft="$DOTFILES/zsh/libexec/cruft/cruft"
 
 # Default Tool Aliases
 alias tp='open -a "TablePlus"'           # TablePlus (default DB client)

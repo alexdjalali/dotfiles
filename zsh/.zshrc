@@ -1,6 +1,24 @@
 # ZSH Configuration - Bootstrap
 # All configuration lives in conf.d/ modules sourced below.
 
+### Agent shells — environment only ###
+# Claude Code sets CLAUDECODE=1 and snapshots this file into every Bash call.
+# An agent needs the PATH and exports, not the prompt theme, plugins, aliases
+# (cat→bat, ls→eza, rm -i) or splash screens: those change what standard
+# commands print and how they fail, and the agent pays for it on every call.
+# So agents get 01-env (PATH, GOPATH, exports), mise through its shims (its
+# PATH hook needs an interactive prompt), bash-like globbing (an unmatched
+# glob stays literal instead of aborting with "no matches found"), and no
+# editor or pager that could wait on a terminal nobody is watching.
+if [[ -n $CLAUDECODE ]]; then
+  export DOTFILES="${DOTFILES:-${${(%):-%x}:A:h:h}}"
+  source "$DOTFILES/zsh/conf.d/01-env.zsh"
+  (( $+commands[mise] )) && eval "$(mise activate zsh --shims)"
+  export EDITOR=true VISUAL=true GIT_EDITOR=true PAGER=cat GIT_PAGER=cat
+  setopt NO_NOMATCH
+  return
+fi
+
 ### Powerlevel10k Instant Prompt — keep this near the top ###
 # Skip in Warp (has its own prompt rendering; instant prompt causes visual glitches)
 if [[ "$TERM_PROGRAM" != "WarpTerminal" ]] && [[ -r "${XDG_CACHE_HOME:-$HOME/.cache}/p10k-instant-prompt-${(%):-%n}.zsh" ]]; then
